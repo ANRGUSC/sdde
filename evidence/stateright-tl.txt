@@ -1,0 +1,12 @@
+deadline_variant=false: 15 states, 40 explicit edges
+accounting and outcome-specific payout: verified in this finite model
+terminal outcome remains fixed: verified in this finite model
+new settlement requires both deposits and buyer approval: verified in this finite model
+funded eventually settles, no fairness: false; replayed counterexample (prefix 4, cycle 1)
+funded eventually settles, weak approval fairness: verified in this finite model
+deadline_variant=true: 18 states, 41 explicit edges
+accounting and outcome-specific payout: verified in this finite model
+terminal outcome remains fixed: verified in this finite model
+new settlement requires both deposits and buyer approval: verified in this finite model
+funded and expired eventually refunds, no fairness: false; replayed counterexample (prefix 4, cycle 1)
+funded and expired eventually refunds, weak refund fairness: verified in this finite model
