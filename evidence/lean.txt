@@ -1,0 +1,6 @@
+'accounting' depends on axioms: [propext, Classical.choice, Quot.sound]
+'terminal' depends on axioms: [propext, Classical.choice, Quot.sound]
+'settlementGuard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'fairSettlement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'fairRefund' depends on axioms: [propext, Classical.choice, Quot.sound]
+'counterexample' depends on axioms: [propext, Quot.sound]

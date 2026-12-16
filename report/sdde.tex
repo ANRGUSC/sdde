@@ -1,0 +1,81 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs,amsmath,xcolor,hyperref}
+\definecolor{sea}{HTML}{006763}
+\hypersetup{colorlinks=true,urlcolor=sea,linkcolor=sea,pdfauthor={Bhaskar Krishnamachari},pdftitle={Settlement and Progress in a Soroban Dual-Deposit Escrow}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\newcommand{\file}[2]{\href{https://github.com/ANRGUSC/sdde/blob/main/#1}{#2}}
+\newcommand{\labeltop}[1]{{\small\sffamily\bfseries\color{sea} ANRG USC\quad / \quad TECHNICAL REPORT \hfill #1}\par\hrule}
+\begin{document}
+\labeltop{DECEMBER 2026}
+\vspace{10pt}
+{\LARGE\bfseries Settlement and Progress in a Soroban\\[4pt] Dual-Deposit Escrow\par}
+{\large Bhaskar Krishnamachari}\\
+University of Southern California
+\begin{abstract}
+A buyer and a seller each deposit five tokens in an escrow contract for a purchase of two tokens. Approval by the buyer releases three tokens to the buyer and seven to the seller. Can the contract keep all ten tokens indefinitely? We show that it can, even if we add a deadline and allow either deposit to be recovered after expiry. We use Stateright-TL to explore two finite Rust models and Lean to prove the corresponding safety and progress results for the same transition function. In each model, progress depends on the eventual invocation of a specific action that remains enabled.
+\end{abstract}
+
+\section{Introduction}
+Consider the sale of a digital file. The seller may hesitate to send the file before receiving payment, and the buyer may hesitate to pay before receiving it. A dual-deposit escrow requires each party to commit funds. A smart contract can enforce the division of these funds once the buyer approves. The contract cannot tell whether the seller sent the file.
+
+The \href{https://anrg.usc.edu/www/papers/Dual_Deposit_ICBC_2019.pdf}{dual-deposit mechanism of Asgaonkar and Krishnamachari} (IEEE ICBC, 2019) addresses incentives in this setting. We study a complementary question. What guarantees hold even if a participant is willing to wait indefinitely? For instance, a buyer who loses access to an account may be unable to approve a purchase even when approval would be in the buyer's interest.
+
+We make two contributions. First, we identify the precise circumstances under which the escrow can retain funds and give an execution that demonstrates the problem in both models. Second, we check the same properties by two methods that share the Rust transition function. Section 2 describes the contract, Section 3 presents the model checks, and Sections 4 and 5 give the proofs and their scope.
+
+\section{The contract}
+The \file{src/lib.rs}{Soroban contract} implements the lifecycle of an earlier \href{https://github.com/ANRGUSC/dual-deposit-escrow-contract-simple}{Solidity example}. The constructor records two distinct addresses, a token address, a purchase price $P$ and a deposit $D$. It requires $0\leq P<D$ and checks that $2D$ fits in a signed 128-bit integer. Each party authorizes one transfer of $D$ to the contract, in either order.
+
+Once both deposits arrive, the buyer can approve the sale. The contract records settlement and transfers $D+P$ to the seller and $D-P$ to the buyer. Subtracting each party's deposit gives a net gain of $P$ for the seller and a net cost of $P$ for the buyer. The status query returns the two funding flags and the settlement flag. There is no refund entry point.
+\newpage
+\labeltop{MODEL CHECKING}
+\section{What can happen to the deposits?}
+We model one escrow with $D=5$ and $P=2$. The \file{model-check/src/kernel.rs}{Rust transition function} records the clock, two funding flags, the outcome, the escrow balance and the two cumulative payouts. Initially the clock and balances are zero, neither party has funded and the outcome is pending. A successful deposit or approval takes one step. An idle step leaves the state unchanged. A tick advances the clock by one up to a maximum of two.
+
+The reference model allows deposits and approval at all three clock values, subject to the contract guards. In a second model we disable these actions at time two. A pending escrow with at least one deposit then admits a refund. For example, if only the seller deposited, a refund returns five tokens to the seller and zero to the buyer. The clock advances only when a tick occurs.
+
+\subsection{Accounting and finality}
+Let $b$ and $s$ indicate whether the buyer and seller have deposited. Write $E$ for the balance held in escrow and $B$ and $S$ for the respective payouts. Since each deposit contributes five tokens, we require
+\[
+                    E+B+S=5(b+s).
+\]
+Conservation alone would allow a transfer of all ten tokens to one party. We therefore also check the payout rules. While pending, both payouts must be zero. Settlement requires both deposits and $(E,B,S)=(0,3,7)$. A refund requires $(E,B,S)=(0,5b,5s)$. Two further checks require a terminal outcome to persist and each new settlement to follow buyer approval from a fully funded pending state.
+
+\subsection{Progress}
+Table 1 summarizes the \file{evidence/stateright-tl.txt}{Stateright-TL results}. In the reference model the progress claim starts when both parties have funded a pending escrow. In the deadline model it starts at expiry with one or both deposits still held. The respective targets are settlement and refund.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrlll@{}}
+\toprule
+Model & States & Edges & Safety checks & Progress & With weak fairness\\
+\midrule
+Reference &15&40& All three hold & False & Holds for approval\\
+Deadline &18&41& All three hold & False & Holds for refund\\
+\bottomrule
+\end{tabular}\\[5pt]
+Table 1. Each edge represents an enabled action, including an idle step.
+\end{center}
+
+The three additional states record refunds to the buyer alone, the seller alone or both. In either model the buyer can deposit, the seller can deposit, and the clock can tick twice. If every subsequent action is idle, the contract holds ten tokens forever. The checker found and replayed a four-step prefix and a one-step cycle in each model. The example here also serves as the explicit Lean witness.
+
+Weak fairness of an action requires that if it remains enabled from some point onward, it eventually occurs. The assumption excludes the idle suffix above. It places no upper bound on waiting time. In particular, fairness of refund says nothing about whether the clock reaches two.
+\newpage
+\labeltop{THEOREM PROVING}
+\section{Proofs over infinite executions}
+The \file{model-check/src/main.rs}{checker} enumerates actions by calling the same Rust function that computes successors. \href{https://github.com/AeneasVerif/charon}{Charon} translates this function to an intermediate representation, from which \href{https://github.com/AeneasVerif/aeneas}{Aeneas} generates \file{proofs/Kernel.lean}{Lean definitions}. We define a run as a sequence of states and actions indexed by the natural numbers. It begins in the empty escrow and every action must produce the next state.
+
+\textbf{Safety.} Consider five configurations at each clock value. Four correspond to the possible subsets of depositors while pending. The fifth is the settled state. For the deadline model we include the three refunded configurations at time two. The Lean kernel checks by reduction that the initial state belongs to this set, each member satisfies the accounting rules and each enabled transition stays in the set. It checks finality and the approval guard on each such edge. Induction on the step index gives the \file{proofs/Properties.lean}{theorems} \texttt{accounting}, \texttt{terminal} and \texttt{settlementGuard} for every run.
+
+\textbf{Conditional progress.} Suppose a fully funded pending reference escrow never settles. Only ticks and idle steps can occur, and neither disables approval. Weak fairness of approval therefore forces a step that settles the escrow, a contradiction. Similarly, once a funded pending escrow expires in the second model, every step other than refund leaves it eligible for refund. The same argument proves recovery even for a single deposit. The shared proof yields \texttt{fairSettlement} and \texttt{fairRefund}. The theorem \texttt{counterexample} verifies the infinite execution in Section 3 for each mode without fairness.
+
+\section{Scope and reproducibility}
+The finite parameters are the same in both analyses. Lean checks all run lengths using a candidate invariant supplied in the proof. Stateright-TL discovers the reachable graph and checks temporal formulas on it. We specify the properties separately in Rust and Lean. The \file{proofs/Runtime.lean}{standalone Lean runtime} interprets the extracted byte operations with bounded natural numbers. The proof rejects arithmetic failure on every candidate state and action. We assume the translation and this interpretation preserve the relevant Rust semantics.
+
+The \file{evidence/sdk-tests.txt}{native SDK test} covers both funding orders and rejects premature approval, repeated funding and a second settlement. It uses mocked authorization. The optional Wasm test was skipped in that record. A formal link from the model to the host, token transfers and compiled contract remains open. We assume successful transfers and omit storage archival, unsolicited transfers and execution costs.
+
+The \href{https://github.com/ANRGUSC/sdde}{repository} includes pinned Cargo dependencies, an \file{model.mjs}{independent graph enumeration}, the \file{docs/model-checking-report.pdf}{original findings}, and \file{proofs/README.md}{extraction instructions}. Run \texttt{bash scripts/run-model-checks.sh} to compare both graph runs with the archive and \texttt{bash scripts/check-lean.sh} with Lean 4.36.0 to check the proofs. The \href{https://anrgusc.github.io/sdde/}{interactive walkthrough} illustrates the distinction between reaching a deadline and invoking a refund.
+
+\small\textbf{AI use statement.} This paper was drafted using AI tools, specifically ChatGPT. The human author accepts full responsibility for its contents.
+\end{document}

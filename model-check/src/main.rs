@@ -4,11 +4,8 @@ const DEPOSIT: u8 = 5;
 const PRICE: u8 = 2;
 const DEADLINE: u8 = 2;
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
-struct State {
-    time: u8, buyer: bool, seller: bool, outcome: u8, escrow: u8,
-    buyer_paid: u8, seller_paid: u8,
-}
+mod kernel;
+use kernel::{State, Action, step};
 impl State {
     fn pending(&self) -> bool { self.buyer && self.seller && self.outcome == 0 }
     fn expired_funded(&self) -> bool {
@@ -27,43 +24,19 @@ impl State {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Action { Idle, Tick, BuyerFunds, SellerFunds, BuyerApproves, Refund }
-
 struct Escrow { deadline_variant: bool }
 impl Model for Escrow {
     type State = State;
     type Action = Action;
     fn init_states(&self) -> Vec<State> { vec![State::default()] }
     fn actions(&self, s: &State, out: &mut Vec<Action>) {
-        out.push(Action::Idle);
-        if s.time < DEADLINE { out.push(Action::Tick); }
-        if s.outcome != 0 { return; }
-        if !self.deadline_variant || s.time < DEADLINE {
-            if !s.buyer { out.push(Action::BuyerFunds); }
-            if !s.seller { out.push(Action::SellerFunds); }
-            if s.pending() { out.push(Action::BuyerApproves); }
+        use Action::*;
+        for a in [Idle, Tick, BuyerFunds, SellerFunds, BuyerApproves, Refund] {
+            if step(self.deadline_variant, *s, a).is_some() { out.push(a); }
         }
-        if self.deadline_variant && s.expired_funded() { out.push(Action::Refund); }
     }
     fn next_state(&self, s: &State, a: Action) -> Option<State> {
-        let mut n = *s;
-        match a {
-            Action::Idle => {}
-            Action::Tick => n.time += 1,
-            Action::BuyerFunds => { n.buyer = true; n.escrow += DEPOSIT; }
-            Action::SellerFunds => { n.seller = true; n.escrow += DEPOSIT; }
-            Action::BuyerApproves => {
-                n.outcome = 1; n.escrow = 0;
-                n.buyer_paid = DEPOSIT - PRICE; n.seller_paid = DEPOSIT + PRICE;
-            }
-            Action::Refund => {
-                n.outcome = 2; n.escrow = 0;
-                n.buyer_paid = u8::from(n.buyer) * DEPOSIT;
-                n.seller_paid = u8::from(n.seller) * DEPOSIT;
-            }
-        }
-        Some(n)
+        step(self.deadline_variant, *s, a)
     }
 }
 fn check(graph: &Graph<Escrow>, name: &str, formula: Formula<State, Action>,

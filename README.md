@@ -1,6 +1,10 @@
-# Model checking a Soroban dual-deposit escrow
+# Verifying a Soroban dual-deposit escrow
 
-A small case study in using [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) to distinguish **correct settlement** from **guaranteed progress**. The repository contains a Rust smart contract for Stellar's Soroban platform, a separate Rust model, a reproducibility script, and recorded evidence. The [findings report](docs/model-checking-report.pdf) explains what was checked and where the guarantees stop.
+**[Explore Protocol Rosetta](https://anrgusc.github.io/sdde/)** · [Technical report](docs/sdde.pdf) · [Lean proofs and reproduction](proofs/README.md)
+
+Try both escrow models and compare the Stateright-TL verdicts with Lean proofs and infinite counterexamples. Both methods use the [same Rust transition function](model-check/src/kernel.rs). Charon and Aeneas extract that model. The [standalone Lean runtime](proofs/Runtime.lean) interprets its checked arithmetic. Run `bash scripts/check-lean.sh` with Lean 4.36.0.
+
+This case study uses [Stateright-TL](https://github.com/ANRGUSC/stateright-tl) to distinguish **correct settlement** from **guaranteed progress**. The repository contains a Rust smart contract for Stellar's Soroban platform, a separate Rust model, a reproducibility script, and recorded evidence. The [findings report](docs/model-checking-report.pdf) explains what was checked and where the guarantees stop.
 
 > Research prototype. Not audited, not deployed, and not suitable for real funds.
 
@@ -19,10 +23,12 @@ The reference contract has **no expiry or refund**. The expiry experiment is a c
 
 ## Files and evidence
 
+The [LaTeX report source](report/sdde.tex) builds with `pdflatex -output-directory=docs report/sdde.tex` (run twice). The [interactive page](docs/index.html) is served from this branch’s docs folder.
+
 | Path | Role |
 | --- | --- |
 | `src/lib.rs`, `Cargo.toml`, `Cargo.lock` | Contract source, native SDK test, optional Wasm test, pinned dependencies. |
-| `model-check/src/main.rs` | **Checker input:** initial state, guarded transitions, model constants, temporal formulas and fairness assumptions. |
+| `model-check/src/main.rs` | **Checker input:** initial state, action enumeration, model constants, temporal formulas and fairness assumptions. |
 | `model-check/Cargo.toml`, `model-check/Cargo.lock` | Pin the checker and its dependencies, including Stateright-TL at `0dd29efec94915701699186725b6426235737f91`. |
 | `scripts/run-model-checks.sh` | **Runner:** executes both checks and compares fresh stdout with the recorded output. |
 | `model.mjs` | Independent finite graph enumeration and accounting check, not a second temporal-logic engine. |

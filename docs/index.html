@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dual-deposit escrow · Protocol Rosetta</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f1;color:#162f35;font:17px/1.62 system-ui,sans-serif}
+main,nav,footer{width:min(1080px,90%);margin:auto}
+nav,footer,.line{display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}
+nav,footer{padding:22px 0;font-size:15px}nav b:before{content:"◈ ";color:#b95225;font-size:23px}
+a{color:#05675f;text-underline-offset:4px}nav a,footer a{margin-right:12px}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.08;letter-spacing:-.035em;margin:15px 0}
+h1{font-size:clamp(50px,6.7vw,88px)}h2{font-size:clamp(34px,4vw,52px)}h3{font-size:28px}
+section,header{padding:48px 0;border-top:1px solid #becac6}
+header,.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:6%;align-items:center}
+header p{font-size:20px}p{max-width:72ch}small,.tag{font: bold 12px/1.5 monospace;text-transform:uppercase;letter-spacing:.12em;color:#995029}
+figure{background:#10383c;color:white;padding:30px;margin:0;border-radius:14px}
+figure small{color:#a0dfd3}.bar{display:flex;height:46px;gap:3px;margin:12px 0 5px}
+.bar b{display:grid;place-items:center;color:#12383c;background:#95ddcd;border-radius:5px}.bar b+b{background:#ffbe84}
+figure p{font-size:14px;margin:0 0 30px}figure p:last-child{margin:0}
+button,select{font:600 15px system-ui;color:#174849;background:white;padding:11px 14px;border:1px solid #89aaa5;border-radius:6px;cursor:pointer;max-width:100%}
+button:disabled{opacity:.45;cursor:default}button:enabled:hover,button:focus-visible{background:#155353;color:white}
+#lab{padding:26px;background:#e3efeb;border-radius:14px;margin-top:24px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0}
+.stats div{border-left:2px solid #47968c;padding-left:12px;font-size:15px}.stats b{display:block;font:40px Georgia}
+#buttons{display:flex;gap:8px;flex-wrap:wrap}#trace{overflow-wrap:anywhere;font:14px/1.7 monospace;color:#33605e}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:16px}th,td{padding:14px 10px;border-bottom:1px solid #c9d3cc}th{background:#e3efeb}
+td:nth-child(2){color:#08665c;font-weight:600}td.fail:nth-child(2){color:#a23e15}td a{overflow-wrap:anywhere}
+.cols{align-items:start}footer{border-top:1px solid #becac6}
+@media(max-width:760px){header,.cols{grid-template-columns:1fr;gap:16px}.stats{grid-template-columns:1fr 1fr}section,header{padding:32px 0}#lab{padding:16px}td,th{font-size:13px;padding:10px 4px}nav a{margin-right:6px}nav{font-size:14px}select{font-size:14px}}
+</style>
+<nav><b>Protocol Rosetta</b><div><a href="#try">Walkthrough</a> <a href="#results">Results</a> <a href="sdde.pdf">Report PDF</a> <a href="https://github.com/ANRGUSC/sdde">GitHub ↗</a></div></nav>
+<main>
+<header><div><small>Stellar · Soroban · Rust</small><h1>Dual-deposit escrow</h1>
+<p>Two people put in five tokens each. The buyer owes the seller two. What happens to the ten tokens if the buyer never approves the sale?</p>
+<a href="#try">Try the contract model ↓</a></div>
+<figure><small>01 &nbsp; Both parties deposit</small><div class="bar"><b style="flex:5">5</b><b style="flex:5">5</b></div><p class="line"><span>Buyer</span><span>Seller</span></p>
+<small>02 &nbsp; Buyer approves</small><div class="bar"><b style="flex:3">3</b><b style="flex:7">7</b></div><p class="line"><span>Buyer receives 5 − 2</span><span>Seller receives 5 + 2</span></p></figure></header>
+<section><small>01 / The agreement</small><h2>Who can move the tokens?</h2>
+<div class="cols"><div><p>Imagine a buyer ordering a digital file. Both parties put funds at stake. The seller can send the file outside the contract. Only the buyer can confirm the sale on chain. The contract has no way to inspect the file.</p>
+<p>The <a href="https://github.com/ANRGUSC/sdde/blob/main/src/lib.rs#L53">constructor</a> fixes distinct buyer and seller addresses, a token, a nonnegative price P and a deposit D greater than P. It checks that twice the deposit fits in a signed 128-bit integer.</p></div>
+<div><p>Each party <a href="https://github.com/ANRGUSC/sdde/blob/main/src/lib.rs#L31">authorizes one deposit</a>, in either order. Once both have funded, <a href="https://github.com/ANRGUSC/sdde/blob/main/src/lib.rs#L67">approval</a> marks the sale settled and transfers D + P to the seller and D − P to the buyer. The net payment is P.</p>
+<p><strong>The Rust contract has no timeout.</strong> A single depositor can also wait indefinitely. The second model below explores what adding a refund would change.</p></div></div></section>
+<section id="try"><small>02 / Interactive model</small><h2>Follow the balance</h2>
+<p>Fund both sides, then try waiting. Switch to the deadline experiment and fund just one side. Advance the clock twice. Who can recover money now?</p>
+<div id="lab"><div class="line"><select id="mode" aria-label="Model"><option>Reference escrow</option><option>Deadline experiment</option></select><button id="reset">Start over</button></div>
+<div aria-live="polite"><div class="stats"><div>Escrow holds<b id="e"></b></div><div>Buyer received<b id="b"></b></div><div>Seller received<b id="s"></b></div><div>Clock<b id="t"></b></div></div>
+<p id="note"></p></div><div id="buttons"></div><div id="trace"></div></div>
+<p>Each click represents one model step. <strong>Wait</strong> leaves every field unchanged. <strong>Tick</strong> advances the clock up to 2. Only the experiment uses that clock to close deposits and approval. At expiry, a refund returns each accepted deposit in full. Someone still has to invoke it.</p>
+<a href="https://github.com/ANRGUSC/sdde/blob/main/model-check/src/kernel.rs">Read the six Rust transitions ↗</a></section>
+<section id="results"><small>03 / Evidence</small><h2>Which promises hold?</h2>
+<p>Stateright-TL explored 15 states and 40 edges for the reference model, and 18 states and 41 edges for the deadline experiment. Lean checked the same questions over arbitrary infinite runs of the extracted transition function. Both use D = 5 and P = 2.</p>
+<table><thead><tr><th>Property</th><th>Stateright-TL</th><th>Lean 4</th></tr></thead><tbody>
+<tr><td>Both models · Funds balance and payouts match the outcome.</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/model-check/src/main.rs#L67">Verified</a></td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L91">accounting</a></td></tr>
+<tr><td>Both · Settlement and refund are final.</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/model-check/src/main.rs#L69">Verified</a></td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L94">terminal</a></td></tr>
+<tr><td>Both · New settlement requires both deposits and buyer approval.</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/model-check/src/main.rs#L71">Verified</a></td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L98">settlementGuard</a></td></tr>
+<tr><td>Reference · Full funding always leads to settlement.</td><td class="fail">False</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L156">Counterexample</a></td></tr>
+<tr><td>Reference · Same claim with weak fairness of approval.</td><td>Verified</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L129">fairSettlement</a></td></tr>
+<tr><td>Deadline · Every expired, pending escrow with funds eventually refunds.</td><td class="fail">False</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L156">Counterexample</a></td></tr>
+<tr><td>Deadline · Same claim with weak fairness of refund.</td><td>Verified</td><td><a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L131">fairRefund</a></td></tr>
+</tbody></table>
+<p><a href="https://github.com/ANRGUSC/sdde/blob/main/evidence/stateright-tl.txt">Checker output</a> · <a href="https://github.com/ANRGUSC/sdde/blob/main/evidence/lean.txt">Lean axiom report</a> · <a href="https://github.com/ANRGUSC/sdde/blob/main/model-check/src/main.rs#L78">Temporal formulas</a></p>
+<h3>One infinite history explains both failures</h3>
+<p>Buyer deposits, seller deposits, the clock ticks twice, then everyone waits forever. Ten tokens remain in escrow. Approval stays available in the reference model. In the experiment, refund stays available instead. Neither action takes place.</p>
+<p><strong>Weak fairness</strong> requires an action that remains available continuously to occur eventually. Each model preserves the relevant opportunity until someone takes it. That is the key step in the <a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Properties.lean#L110">progress proof</a>. Fairness imposes no time bound and the clock can stop before expiry.</p></section>
+<section><small>04 / Verification boundary</small><h2>From Rust to Lean</h2><div class="cols"><div><h3>One transition function</h3><p>The checker asks the Rust function which actions are possible and where they lead. Charon translates that function into an intermediate representation. Aeneas generates <a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Kernel.lean">Lean code</a>. A <a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/Runtime.lean">small standalone runtime</a> supplies checked byte arithmetic and failure handling.</p><p>Lean checks every action against a list of allowed states, then proves by induction that every run stays on that list. The <a href="https://github.com/ANRGUSC/sdde/blob/main/proofs/README.md">reproduction notes</a> explain the runtime and extraction assumptions.</p></div>
+<div><h3>What remains open</h3><p>The <a href="https://github.com/ANRGUSC/sdde/blob/main/src/lib.rs">Soroban implementation</a> has separate <a href="https://github.com/ANRGUSC/sdde/blob/main/evidence/sdk-tests.txt">SDK test evidence</a> with mocked authorization. A correspondence proof to the contract or compiled Wasm remains open. The model assumes successful transfers and omits fees, storage expiry and third-party transfers.</p>
+<p>The <a href="https://anrg.usc.edu/www/papers/Dual_Deposit_ICBC_2019.pdf">original mechanism paper</a> discusses incentives. This study asks which histories the code allows, regardless of whether either party benefits from waiting.</p></div></div></section>
+</main><footer>Bhaskar Krishnamachari · University of Southern California <a href="sdde.pdf">Technical report ↗</a></footer>
+<script>
+const el=id=>document.getElementById(id)
+let q,historyLog
+function reset(){q={buyer:false,seller:false,t:0,e:0,b:0,s:0,z:0};historyLog=[];render()}
+function render(){
+ const d=el('mode').selectedIndex===1,open=!q.z&&(!d||q.t<2),both=q.buyer&&q.seller
+ for(const k of ['e','b','s','t'])el(k).textContent=q[k]
+ el('note').textContent=q.z===1?'Settled. The seller gained two tokens.':q.z===2?'Refunded. Each contributor recovered five tokens.':!open?(q.e?'Expired. A refund is available.':'Expired without deposits.'):both?'Both funded. Only the buyer can approve.':q.e?(q.buyer?'Buyer':'Seller')+' funded. The other deposit is still missing.':'Either party can deposit first.'
+ el('buttons').replaceChildren()
+ function add(name,allowed,change){
+  const btn=document.createElement('button');btn.textContent=name;btn.disabled=!allowed
+  btn.onclick=()=>{change();historyLog.push(name);render()};el('buttons').append(btn)
+ }
+ add('Buyer deposits',open&&!q.buyer,()=>{q.buyer=true;q.e+=5})
+ add('Seller deposits',open&&!q.seller,()=>{q.seller=true;q.e+=5})
+ add('Approve',open&&both,()=>Object.assign(q,{z:1,e:0,b:3,s:7}))
+ add('Tick',q.t<2,()=>q.t++)
+ add('Wait',true,()=>{})
+ if(d)add('Refund',!q.z&&q.t===2&&q.e>0,()=>Object.assign(q,{z:2,e:0,b:q.buyer?5:0,s:q.seller?5:0}))
+ el('trace').textContent=['Start',...historyLog].join(' → ')
+}
+el('mode').onchange=reset;el('reset').onclick=reset;reset()
+</script></html>
