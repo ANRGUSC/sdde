@@ -74,3 +74,7 @@ The model explores all reachable states **within these finite inputs**: one escr
 The Rust contract reimplements the intended lifecycle of ANRG's [illustrative Solidity contract](https://github.com/ANRGUSC/dual-deposit-escrow-contract-simple). The [Asgaonkar and Krishnamachari ICBC 2019 paper](https://anrg.usc.edu/www/papers/Dual_Deposit_ICBC_2019.pdf) gives the broader dual-deposit mechanism and incentive context; those claims were not evaluated here.
 
 The original materials in this repository are provided under the [BSD 3-Clause License](LICENSE). Third-party projects referenced or fetched as dependencies retain their own licenses; their source is not bundled.
+
+## Contributing
+
+We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.
